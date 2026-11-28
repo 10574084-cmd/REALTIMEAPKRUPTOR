@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -66,3 +66,18 @@ jobs:
           path: source/CorruptorRT/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="source/CorruptorRT/app/build/outputs/apk/debug/app-debug.apk"
+          TAG="v2.0.0"
+          NOTES="Corruptor RT 2 for Android. ARM64 build; requires Android 8.0+ and OpenGL ES 3. Includes the real-time corruption system and the included emulator cores. No ROMs or BIOS files are bundled."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "Corruptor RT 2 v2.0.0" --notes "$NOTES" --latest
+          fi
