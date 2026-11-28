@@ -1,0 +1,68 @@
+name: Build Corruptor RT APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CorruptorRT-v2.zip"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Extract project and prepare LibretroDroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q CorruptorRT-v2.zip -d source
+          cd source/CorruptorRT
+          python3 preparar.py
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source/CorruptorRT
+          gradle --no-daemon assembleDebug
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="source/CorruptorRT/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          file "$APK"
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CorruptorRT-apk
+          path: source/CorruptorRT/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
